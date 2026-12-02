@@ -43,4 +43,10 @@
       ruleset="collective.glossary.terms"
       />
 
+  <!-- The answers that contain a term, purged when the term changes. -->
+  <adapter
+      factory=".purge.TermsPurgePaths"
+      name="collective.glossary"
+      />
+
 </configure>
