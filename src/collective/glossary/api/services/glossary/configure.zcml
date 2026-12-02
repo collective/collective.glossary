@@ -48,5 +48,8 @@
       factory=".purge.TermsPurgePaths"
       name="collective.glossary"
       />
+  <!-- Purge also where plone.app.caching does not, see purge.py. -->
+  <subscriber handler=".purge.purge_on_workflow_transition" />
+  <subscriber handler=".purge.purge_before_move" />
 
 </configure>

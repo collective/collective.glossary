@@ -1,7 +1,9 @@
 from plone import api
+from plone.caching.interfaces import ICachingOperationType
 from plone.registry import FieldRef
 from plone.registry import Record
 from Products.CMFPlone.interfaces import INonInstallable
+from zope.component import queryUtility
 from zope.interface import implementer
 
 
@@ -11,7 +13,7 @@ PURGED_TYPES = "plone.app.caching.interfaces.IPloneCacheSettings.purgedContentTy
 OPERATION = "plone.app.caching.terseCaching"
 RULESET = "collective.glossary.terms"
 # The same values as in profiles/caching/registry.xml.
-RULESET_OPTIONS = {"anonOnly": True, "vary": "Accept, Authorization"}
+RULESET_OPTIONS = {"anonOnly": True, "vary": "Accept, Authorization, Origin"}
 
 
 @implementer(INonInstallable)
@@ -41,19 +43,31 @@ def setup_caching(context=None):
 def upgrade_caching_7(context=None):
     """Keep answers for logged-in users private and purge changed terms.
 
-    Adds only what the caching profile gained in version 7, so the operation,
-    the maximum ages, and options an administrator set stay as they are.
+    Sets the options of the operation the ruleset is mapped to, terse caching
+    when it is not mapped.  Up to version 6, a false ``anonOnly`` or an empty
+    ``vary`` can only be the default, also when saving the ruleset form stored
+    it, so both are set.  A ``vary`` an administrator entered is kept, and so
+    are the operation and the maximum ages.
     """
     registry = api.portal.get_tool("portal_registry")
     if OPERATION_MAPPING not in registry.records:
         return
+    mapping = registry[OPERATION_MAPPING] or {}
+    operation = queryUtility(
+        ICachingOperationType, name=mapping.get(RULESET, OPERATION)
+    )
+    options = getattr(operation, "options", ())
     for option, value in RULESET_OPTIONS.items():
-        name = f"{OPERATION}.{RULESET}.{option}"
-        if name in registry.records:
+        ref = f"{operation.prefix}.{option}" if option in options else None
+        if ref not in registry.records:
+            # The operation has no such option, as "no caching".
             continue
-        ref = f"{OPERATION}.{option}"
-        field = FieldRef(ref, registry.records[ref].field)
-        registry.records[name] = Record(field, value)
+        name = f"{operation.prefix}.{RULESET}.{option}"
+        if name not in registry.records:
+            field = FieldRef(ref, registry.records[ref].field)
+            registry.records[name] = Record(field, value)
+        elif not registry[name]:
+            registry[name] = value
     purged_types = registry[PURGED_TYPES]
     if "Term" not in purged_types:
         registry[PURGED_TYPES] = (*purged_types, "Term")

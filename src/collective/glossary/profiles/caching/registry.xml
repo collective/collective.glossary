@@ -27,7 +27,7 @@
   </record>
   <record name="plone.app.caching.terseCaching.collective.glossary.terms.vary">
     <field ref="plone.app.caching.terseCaching.vary" />
-    <value>Accept, Authorization</value>
+    <value>Accept, Authorization, Origin</value>
   </record>
 
   <!-- Purge the term endpoints when a term changes, see api/services/glossary/purge.py. -->

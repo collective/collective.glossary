@@ -11,8 +11,11 @@ from plone.registry import Record
 from plone.restapi.testing import RelativeSession
 from z3c.caching.interfaces import IPurgePaths
 from z3c.caching.registry import lookup
+from zope.annotation.interfaces import IAnnotations
 from zope.component import getAdapter
 from zope.component import getAdapters
+from zope.event import notify
+from zope.lifecycleevent import ObjectModifiedEvent
 
 import pytest
 import transaction
@@ -58,7 +61,7 @@ def test_setup_caching(portal):
     assert api.portal.get_registry_record(SMAXAGE) == 300
     # Answers to logged-in users stay private and anonymous ones vary.
     assert api.portal.get_registry_record(ANON_ONLY) is True
-    assert api.portal.get_registry_record(VARY) == "Accept, Authorization"
+    assert api.portal.get_registry_record(VARY) == "Accept, Authorization, Origin"
     purged_types = api.portal.get_registry_record(PURGED_TYPES)
     assert "Term" in purged_types
     # The purged types of plone.app.caching itself are kept.
@@ -109,7 +112,7 @@ def test_upgrade_adds_settings(portal):
     registry = simulate_3_1_0(portal)
     run_upgrade()
     assert registry[ANON_ONLY] is True
-    assert registry[VARY] == "Accept, Authorization"
+    assert registry[VARY] == "Accept, Authorization, Origin"
     assert registry[PURGED_TYPES].count("Term") == 1
     # The upgrade and the caching profile agree.
     upgraded = caching_settings(registry)
@@ -117,26 +120,102 @@ def test_upgrade_adds_settings(portal):
     assert caching_settings(registry) == upgraded
 
 
+MODERATE = "plone.app.caching.moderateCaching"
+
+
+def set_ruleset_option(registry, operation, option, value):
+    """Set an option of the ruleset as the caching control panel does."""
+    ref = f"{operation}.{option}"
+    registry.records[f"{operation}.collective.glossary.terms.{option}"] = Record(
+        FieldRef(ref, registry.records[ref].field), value
+    )
+
+
+def save_ruleset_form(registry):
+    """Saving the ruleset form stores every option, also the defaults."""
+    set_ruleset_option(registry, "plone.app.caching.terseCaching", "anonOnly", False)
+    set_ruleset_option(registry, "plone.app.caching.terseCaching", "vary", None)
+
+
+def map_ruleset(registry, operation):
+    mapping = dict(registry[OPERATION_MAPPING])
+    mapping["collective.glossary.terms"] = operation
+    registry[OPERATION_MAPPING] = mapping
+
+
 def test_upgrade_keeps_settings(portal):
     """Settings an administrator changed survive the upgrade."""
     registry = simulate_3_1_0(portal)
     registry[MAXAGE] = 5
     registry[SMAXAGE] = 120
-    mapping = dict(registry[OPERATION_MAPPING])
-    mapping["collective.glossary.terms"] = "plone.app.caching.moderateCaching"
-    registry[OPERATION_MAPPING] = mapping
-    global_vary = "plone.app.caching.terseCaching.vary"
-    registry.records[VARY] = Record(
-        FieldRef(global_vary, registry.records[global_vary].field), "Accept"
-    )
+    set_ruleset_option(registry, "plone.app.caching.terseCaching", "vary", "Accept")
     run_upgrade()
     assert registry[MAXAGE] == 5
     assert registry[SMAXAGE] == 120
     assert registry[OPERATION_MAPPING]["collective.glossary.terms"] == (
-        "plone.app.caching.moderateCaching"
+        "plone.app.caching.terseCaching"
     )
     assert registry[VARY] == "Accept"
     assert registry[ANON_ONLY] is True
+
+
+def test_upgrade_after_saving_the_ruleset_form(portal):
+    """The defaults the form stored do not keep the answers public."""
+    registry = simulate_3_1_0(portal)
+    save_ruleset_form(registry)
+    run_upgrade()
+    assert registry[ANON_ONLY] is True
+    assert registry[VARY] == "Accept, Authorization, Origin"
+
+
+def test_upgrade_other_operation(portal):
+    """The upgrade sets the options of the operation the ruleset uses."""
+    registry = simulate_3_1_0(portal)
+    map_ruleset(registry, MODERATE)
+    run_upgrade()
+    assert registry[OPERATION_MAPPING]["collective.glossary.terms"] == MODERATE
+    assert registry[f"{MODERATE}.collective.glossary.terms.anonOnly"] is True
+    assert registry[f"{MODERATE}.collective.glossary.terms.vary"] == (
+        "Accept, Authorization, Origin"
+    )
+
+
+@pytest.mark.parametrize(
+    "operation",
+    ["plone.app.caching.noCaching", "operation.of.a.removed.addon"],
+)
+def test_upgrade_operation_without_options(portal, operation):
+    """An operation without these options, or a missing one, gets none."""
+    registry = simulate_3_1_0(portal)
+    map_ruleset(registry, operation)
+    run_upgrade()
+    assert not [name for name in registry.records if f"{operation}.coll" in name]
+    assert registry[PURGED_TYPES].count("Term") == 1
+
+
+@pytest.fixture(params=["form saved", "other operation"])
+def upgraded_site(functional, request):
+    """A site of 3.1.0 whose administrator touched the ruleset, upgraded."""
+    portal = functional["portal"]
+    applyProfile(portal, "plone.restapi:default")
+    registry = simulate_3_1_0(portal)
+    if request.param == "form saved":
+        save_ruleset_form(registry)
+    else:
+        map_ruleset(registry, MODERATE)
+    run_upgrade()
+    transaction.commit()
+    return portal.absolute_url()
+
+
+def test_upgrade_makes_authenticated_answers_private(upgraded_site):
+    session = RelativeSession(upgraded_site)
+    session.headers.update({"Accept": "application/json"})
+    session.auth = (SITE_OWNER_NAME, SITE_OWNER_PASSWORD)
+    response = session.get("@tooltip_terms")
+    session.close()
+    assert response.status_code == 200
+    assert response.headers["Cache-Control"] == "max-age=0, must-revalidate, private"
 
 
 def test_upgrade_through_portal_setup(portal):
@@ -194,7 +273,8 @@ def test_anonymous_cache_control(anon_session, endpoint):
         "max-age=10, s-maxage=300, proxy-revalidate, public"
     )
     vary = {value.strip() for value in response.headers["Vary"].split(",")}
-    assert {"Accept", "Authorization"} <= vary
+    # Origin keeps the Vary of CORS answers.
+    assert {"Accept", "Authorization", "Origin"} <= vary
 
 
 @pytest.mark.parametrize("endpoint", ENDPOINTS)
@@ -252,3 +332,78 @@ def test_purge_paths_virtual_root(portal):
     paths = purge_paths(term)
     assert paths == expected_paths("/en/glossary", "/en", "")
     assert not any("//" in path for path in paths)
+
+
+PURGE_QUEUE = "plone.cachepurging.urls"
+
+
+@pytest.fixture
+def purging(portal):
+    """A site that purges a caching proxy, with folder "en" and glossary "a"."""
+    install_caching(portal)
+    api.portal.set_registry_record(
+        "plone.cachepurging.interfaces.ICachePurgingSettings.enabled", True
+    )
+    folder = create_folder(portal)
+    with api.env.adopt_roles(["Manager"]):
+        glossary = api.content.create(folder, "Glossary", "a")
+        api.content.create(glossary, "Term", "term", title="Term")
+    return portal
+
+
+def clear_purge_queue(portal):
+    IAnnotations(portal.REQUEST).pop(PURGE_QUEUE, None)
+
+
+def purge_queue(portal):
+    return IAnnotations(portal.REQUEST).get(PURGE_QUEUE, set())
+
+
+def test_purge_on_modify(purging):
+    term = purging["en"]["a"]["term"]
+    clear_purge_queue(purging)
+    notify(ObjectModifiedEvent(term))
+    assert set(expected_paths("/plone/en/a", "/plone/en", "/plone")) <= purge_queue(
+        purging
+    )
+
+
+@pytest.mark.parametrize("transition", ["publish", "retract"])
+def test_purge_on_workflow_transition(purging, transition):
+    """Retracting hides the term; plone.app.caching 3 does not purge then."""
+    term = purging["en"]["a"]["term"]
+    with api.env.adopt_roles(["Manager"]):
+        if transition == "retract":
+            api.content.transition(term, "publish")
+        clear_purge_queue(purging)
+        api.content.transition(term, transition)
+    assert set(expected_paths("/plone/en/a", "/plone/en", "/plone")) <= purge_queue(
+        purging
+    )
+
+
+def test_purge_on_delete(purging):
+    with api.env.adopt_roles(["Manager"]):
+        clear_purge_queue(purging)
+        api.content.delete(purging["en"]["a"]["term"])
+    assert set(expected_paths("/plone/en/a", "/plone/en", "/plone")) <= purge_queue(
+        purging
+    )
+
+
+def test_purge_on_move_purges_both_glossaries(purging):
+    """The old glossary must no longer list the term."""
+    with api.env.adopt_roles(["Manager"]):
+        target = api.content.create(purging["en"], "Glossary", "b")
+        clear_purge_queue(purging)
+        api.content.move(purging["en"]["a"]["term"], target)
+    queue = purge_queue(purging)
+    assert set(expected_paths("/plone/en/a")) <= queue
+    assert set(expected_paths("/plone/en/b")) <= queue
+
+
+def test_purge_on_rename_glossary_purges_old_path(purging):
+    with api.env.adopt_roles(["Manager"]):
+        clear_purge_queue(purging)
+        api.content.rename(purging["en"]["a"], "renamed")
+    assert set(expected_paths("/plone/en/a")) <= purge_queue(purging)
