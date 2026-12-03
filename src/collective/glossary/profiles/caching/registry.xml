@@ -18,4 +18,23 @@
     <value>300</value>
   </record>
 
+  <!-- An answer for a logged-in user may contain unpublished terms:
+       keep it out of shared caches.  Keep the setting in sync with
+       RULESET_OPTIONS in setuphandlers.py, which the upgrade step uses. -->
+  <record name="plone.app.caching.terseCaching.collective.glossary.terms.anonOnly">
+    <field ref="plone.app.caching.terseCaching.anonOnly" />
+    <value>True</value>
+  </record>
+  <record name="plone.app.caching.terseCaching.collective.glossary.terms.vary">
+    <field ref="plone.app.caching.terseCaching.vary" />
+    <value>Accept, Authorization, Origin</value>
+  </record>
+
+  <!-- Purge the term endpoints when a term changes, see api/services/glossary/purge.py. -->
+  <record name="plone.app.caching.interfaces.IPloneCacheSettings.purgedContentTypes">
+    <value purge="False">
+      <element>Term</element>
+    </value>
+  </record>
+
 </registry>

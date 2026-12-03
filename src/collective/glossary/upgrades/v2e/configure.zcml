@@ -1,0 +1,16 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:genericsetup="http://namespaces.zope.org/genericsetup"
+    i18n_domain="collective.glossary"
+    >
+
+  <genericsetup:upgradeStep
+      title="Keep authenticated glossary terms out of shared caches and purge them"
+      description="Sets anonOnly and Vary for the collective.glossary.terms ruleset and adds Term to the purged content types, when plone.app.caching is installed. Keeps the operation and the maximum ages."
+      profile="collective.glossary:default"
+      source="6"
+      destination="7"
+      handler="collective.glossary.setuphandlers.upgrade_caching_7"
+      />
+
+</configure>
