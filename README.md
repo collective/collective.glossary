@@ -30,9 +30,32 @@ When plone.app.caching is installed, installing or upgrading collective.glossary
 | --- | --- | --- |
 | Maximum age | 10 seconds | `max-age=10` |
 | Shared maximum age | 300 seconds | `s-maxage=300` |
+| Only cache for anonymous users | Yes | `max-age=0, must-revalidate, private` for logged-in users |
+| Vary | `Accept, Authorization, Origin` | `Vary: Accept, Authorization, Origin` for anonymous visitors |
 
-A caching proxy such as Varnish then keeps the terms for 5 minutes, and a changed term reaches visitors within 5 minutes.
+A caching proxy such as Varnish then keeps the answers for anonymous visitors for up to 5 minutes.
+An answer for a logged-in user may contain unpublished terms, so caching proxies do not store it, and the browser fetches it again each time.
+`Origin` in `Vary` keeps the answers for the different origins of a CORS policy apart.
 Change the settings in *Site Setup* > *Caching*, on the *Caching operations* tab, for the *Glossary terms* ruleset.
+
+The upgrade to profile version 7 sets *Only cache for anonymous users* and an empty *Vary* for the operation the *Glossary terms* ruleset is mapped to.
+It keeps the operation, the maximum ages, and a *Vary* you entered.
+
+### Purging
+
+Installing or upgrading collective.glossary with plone.app.caching installed adds *Term* to the content types to purge.
+When plone.app.caching purges a caching proxy, changing, publishing, retracting, or deleting a term purges `@tooltip_terms` and `@glossary_terms` of its glossary and of every folder above it up to the site, with and without `/++api++`.
+Moving or renaming a term, its glossary, or a folder above it purges these answers at the old and at the new place.
+Without purging, a changed term reaches visitors within 5 minutes.
+
+These changes are not purged and reach visitors within 5 minutes:
+
+- answers requested with a query string;
+- a new or copied term, until a workflow transition follows; with the usual workflows a term becomes visible by publishing it, which purges;
+- changes in the glossary control panel, which `@glossary_terms` reports.
+
+A login that sends no `Authorization` header, such as the cookie login of Classic UI, does not take part in `Vary`.
+A caching proxy may answer such a user with the version for anonymous visitors, which lacks unpublished terms but reveals nothing.
 
 Installed plone.app.caching after collective.glossary?
 Apply the `collective.glossary:caching` profile in the ZMI, under `portal_setup` > *Import*, or map the *Glossary terms* ruleset yourself in the caching control panel.

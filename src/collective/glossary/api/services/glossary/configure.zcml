@@ -43,4 +43,13 @@
       ruleset="collective.glossary.terms"
       />
 
+  <!-- The answers that contain a term, purged when the term changes. -->
+  <adapter
+      factory=".purge.TermsPurgePaths"
+      name="collective.glossary"
+      />
+  <!-- Purge also where plone.app.caching does not, see purge.py. -->
+  <subscriber handler=".purge.purge_on_workflow_transition" />
+  <subscriber handler=".purge.purge_before_move" />
+
 </configure>

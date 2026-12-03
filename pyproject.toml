@@ -31,9 +31,12 @@ classifiers = [
 dependencies = [
     "Products.CMFPlone",
     "plone.api",
+    "plone.app.caching",
+    "plone.caching",
+    "plone.registry",
     "plone.restapi",
     "plone.volto",
-    
+    "z3c.caching",
 ]
 
 [project.optional-dependencies]
