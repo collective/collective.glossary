@@ -9,6 +9,24 @@
 
 <!-- towncrier release notes start -->
 
+## 3.2.0 (2026-12-03)
+
+
+### New features:
+
+- When plone.app.caching purges a caching proxy, changing, publishing, retracting, or deleting a term purges the answers of `@tooltip_terms` and `@glossary_terms` of its glossary and of every folder above it, also on Plone 6.0.
+  Moving or renaming a term, its glossary, or a folder above it purges these answers at the old and at the new place.
+  Installing or upgrading adds *Term* to the content types to purge.
+  @jensens [#82](https://github.com/collective/collective.glossary/issues/82)
+
+
+### Bug fixes:
+
+- With plone.app.caching, answers of `@tooltip_terms` and `@glossary_terms` to logged-in users are no longer marked public: they may contain unpublished terms and get `max-age=0, must-revalidate, private`.
+  Answers to anonymous visitors vary on `Accept`, `Authorization`, and `Origin`.
+  The upgrade step sets both options for the operation the *Glossary terms* ruleset is mapped to, also where saving the ruleset form stored the defaults, and keeps the operation, the maximum ages, and a *Vary* an administrator entered.
+  @jensens [#82](https://github.com/collective/collective.glossary/issues/82)
+
 ## 3.1.0 (2026-11-02)
 
 
