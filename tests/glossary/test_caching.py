@@ -193,6 +193,15 @@ def test_upgrade_operation_without_options(portal, operation):
     assert registry[PURGED_TYPES].count("Term") == 1
 
 
+def test_upgrade_without_purged_types(portal):
+    """With plone.caching but without the purge settings of plone.app.caching."""
+    registry = simulate_3_1_0(portal)
+    del registry.records[PURGED_TYPES]
+    run_upgrade()
+    assert registry[ANON_ONLY] is True
+    assert PURGED_TYPES not in registry.records
+
+
 @pytest.fixture(params=["form saved", "other operation"])
 def upgraded_site(functional, request):
     """A site of 3.1.0 whose administrator touched the ruleset, upgraded."""

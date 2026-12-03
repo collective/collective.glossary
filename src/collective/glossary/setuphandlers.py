@@ -10,7 +10,8 @@ from zope.interface import implementer
 CACHING_PROFILE = "profile-collective.glossary:caching"
 OPERATION_MAPPING = "plone.caching.interfaces.ICacheSettings.operationMapping"
 PURGED_TYPES = "plone.app.caching.interfaces.IPloneCacheSettings.purgedContentTypes"
-OPERATION = "plone.app.caching.terseCaching"
+# The operation of the ruleset when it is not mapped, as in the caching profile.
+DEFAULT_OPERATION = "plone.app.caching.terseCaching"
 RULESET = "collective.glossary.terms"
 # The same values as in profiles/caching/registry.xml.
 RULESET_OPTIONS = {"anonOnly": True, "vary": "Accept, Authorization, Origin"}
@@ -53,14 +54,22 @@ def upgrade_caching_7(context=None):
     if OPERATION_MAPPING not in registry.records:
         return
     mapping = registry[OPERATION_MAPPING] or {}
-    operation = queryUtility(
-        ICachingOperationType, name=mapping.get(RULESET, OPERATION)
-    )
-    options = getattr(operation, "options", ())
+    name = mapping.get(RULESET, DEFAULT_OPERATION)
+    operation = queryUtility(ICachingOperationType, name=name)
+    if operation is not None:
+        # None: the ruleset is mapped to an operation of a removed add-on.
+        _set_ruleset_options(registry, operation)
+    _add_term_to_purged_types(registry)
+
+
+def _set_ruleset_options(registry, operation):
     for option, value in RULESET_OPTIONS.items():
-        ref = f"{operation.prefix}.{option}" if option in options else None
-        if ref not in registry.records:
+        if option not in getattr(operation, "options", ()):
             # The operation has no such option, as "no caching".
+            continue
+        ref = f"{operation.prefix}.{option}"
+        if ref not in registry.records:
+            # No global record of the option to refer to.
             continue
         name = f"{operation.prefix}.{RULESET}.{option}"
         if name not in registry.records:
@@ -68,7 +77,13 @@ def upgrade_caching_7(context=None):
             registry.records[name] = Record(field, value)
         elif not registry[name]:
             registry[name] = value
-    purged_types = registry[PURGED_TYPES]
+
+
+def _add_term_to_purged_types(registry):
+    if PURGED_TYPES not in registry.records:
+        # plone.caching without plone.app.caching: nothing is purged.
+        return
+    purged_types = registry[PURGED_TYPES] or ()
     if "Term" not in purged_types:
         registry[PURGED_TYPES] = (*purged_types, "Term")
 
