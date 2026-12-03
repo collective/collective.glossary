@@ -50,3 +50,19 @@ jobs:
     with:
       python-version: ${{ needs.config.outputs.python-version }}
       plone-version: ${{ needs.config.outputs.plone-version }}
+
+  ci-passed:
+    name: "CI passed"
+    # The one check to require in the branch protection of master. A job
+    # skipped because a job it needs failed would count as passed there, and
+    # the names of the test jobs change with the matrix.
+    if: always()
+    needs:
+      - lint
+      - test
+      - coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every needed job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
