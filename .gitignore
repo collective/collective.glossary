@@ -13,7 +13,6 @@ __pycache__/
 /build/
 coverage.xml
 dist/
-docs/_build
 node_modules/
 
 # venv / buildout related
