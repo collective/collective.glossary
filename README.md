@@ -11,13 +11,13 @@ Editors collect terms and their definitions in a glossary.
 Readers see the definition of a term as a tooltip where the term appears in the text of a page.
 
 The add-on provides the content types *Glossary* and *Term*.
-For Classic UI, it also provides the views of both types and the tooltips.
+For Blicca, the server-rendered user interface formerly called Classic UI, it also provides the views of both types and the tooltips.
 For Volto, it provides two REST API endpoints.
 A frontend add-on uses them to show the tooltips and the glossary.
 
 ## Screenshots
 
-The screenshots show the Classic UI of an older Plone version.
+The screenshots show Blicca in an older Plone version, when it was still called Classic UI.
 
 ![The view of a glossary, with its terms grouped by letter](https://raw.github.com/collective/collective.glossary/master/docs/docs/_static/glossary.png)
 
@@ -37,9 +37,9 @@ The screenshots show the Classic UI of an older Plone version.
 - A *Term* has a title, variants, a rich text definition, an image, and a comment.
 - A variant is another word for the same term, for example a plural or a synonym.
   It gets the same tooltip as the term.
-- In Classic UI, the view of a glossary lists its terms by their first letter.
+- In Blicca, the view of a glossary lists its terms by their first letter.
   By default, above 30 terms, it shows an A–Z toolbar and one letter at a time.
-- In Classic UI, the terms get tooltips on the pages of the content types you enable.
+- In Blicca, the terms get tooltips on the pages of the content types you enable.
 - The REST API endpoints `@tooltip_terms` and `@glossary_terms` return the terms for a frontend.
 - With plone.app.caching, caching proxies keep both endpoints for readers who are not logged in.
   A change to a term purges them.
@@ -71,7 +71,7 @@ On Plone 6.2, it needs `horse-with-no-namespace` next to it.
 On a Volto site, also add a frontend add-on to your project.
 [Frontends](#frontends) lists them.
 
-Uninstalling *Glossary* in *Site Setup* > *Add-ons* removes its settings and the tooltips of Classic UI.
+Uninstalling *Glossary* in *Site Setup* > *Add-ons* removes its settings and the tooltips of Blicca.
 The content types, the glossaries and terms, and the entry in the control panel stay.
 
 ## Usage
@@ -85,21 +85,21 @@ The content types, the glossaries and terms, and the entry in the control panel 
    - *Variants*: other words for the same term, one per line.
    - *Definition*: the explanation, as rich text.
    - *Image*: an optional picture.
-     Classic UI shows it in the view of the glossary and of the term.
+     Blicca shows it in the view of the glossary and of the term.
    - *Comment*, on the tab *Meta*: a note about the term.
 4. Publish the glossary and its terms.
    Readers who are not logged in see only published terms.
 
-In Classic UI, the view of a glossary shows its introduction and its terms, sorted by their first letter.
+In Blicca, the view of a glossary shows its introduction and its terms, sorted by their first letter.
 The view of a term shows its image, title, variants, and definition.
 On a Volto site, the frontend add-on renders these views.
 
 ## Settings
 
-The settings apply to Classic UI.
+The settings apply to Blicca.
 `@glossary_terms` returns them, but the Volto add-ons under [Frontends](#frontends) take their settings from the frontend configuration.
 
-In Classic UI, open *Site Setup* > *Add-on Configuration* > *Glossary*.
+In Blicca, open *Site Setup* > *Add-on Configuration* > *Glossary*.
 On a Volto site, open `@@glossary-settings` on the backend, for example `http://localhost:8080/Plone/@@glossary-settings`.
 Volto's *Site Setup* does not list this control panel.
 Managers and site administrators may change the settings.
@@ -115,15 +115,15 @@ The control panel shows the titles of the content types.
 
 ## Frontends
 
-### Classic UI
+### Blicca
 
-collective.glossary shows the tooltips in Classic UI by itself.
+collective.glossary shows the tooltips in Blicca by itself.
 When tooltips are enabled, a page of an enabled content type loads a script.
 The script requests the terms from the view `@@glossary` of the site.
 It marks each term in the main text of the page.
 A marked term shows its definition in a tooltip.
 
-The tooltips of Classic UI have these limits:
+The tooltips of Blicca have these limits:
 
 - The tooltip opens when the mouse pointer rests on a term.
   Keyboard and touch users cannot open it.
@@ -263,7 +263,7 @@ With the usual workflows, a new term becomes visible when you publish it.
 Publishing purges.
 Answers to requests with a query string are not purged either.
 
-A login without an `Authorization` header, such as the cookie login of Classic UI, is not part of `Vary`.
+A login without an `Authorization` header, such as the cookie login of Blicca, is not part of `Vary`.
 A caching proxy may answer such a user with the answer for readers who are not logged in.
 That answer lacks unpublished terms.
 
