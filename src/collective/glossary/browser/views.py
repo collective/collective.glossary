@@ -1,8 +1,9 @@
 from collections import defaultdict
 from collective.glossary.config import DEFAULT_MAXIMUM_WITHOUT_AZ_TOOLBAR
 from collective.glossary.interfaces import IGlossarySettings
+from collective.glossary.utils import filtered_definition
+from collective.glossary.utils import glossary_letter
 from plone import api
-from plone.i18n.normalizer.base import baseNormalize
 from Products.Five.browser import BrowserView
 
 import json
@@ -14,6 +15,9 @@ logger = logging.getLogger(__name__)
 
 class TermView(BrowserView):
     """Default view for Term type"""
+
+    def definition(self):
+        return filtered_definition(self.context)
 
 
 class GlossaryView(BrowserView):
@@ -28,12 +32,12 @@ class GlossaryView(BrowserView):
         items = defaultdict(list)
         for brain in catalog(**query):
             obj = brain.getObject()
-            index = baseNormalize(obj.title)[0].upper()
+            index = glossary_letter(obj.title)
             scales = obj.unrestrictedTraverse("@@images")
             image = scales.scale("image", scale="tile")  # 64x64
             item = {
                 "title": obj.title,
-                "definition": (obj.definition and obj.definition.output) or "",
+                "definition": filtered_definition(obj),
                 "variants": obj.variants,
                 "image": image,
                 "state": brain.review_state,
@@ -159,13 +163,9 @@ class JsonView(BrowserView):
         terms_with_variants = defaultdict(list)
         for term in terms:
             obj = term.getObject()
-            terms_with_variants[term.Title].append(
-                (obj.definition and obj.definition.output) or ""
-            )
+            terms_with_variants[term.Title].append(filtered_definition(obj))
             for vrt in obj.variants:
-                terms_with_variants[vrt].append(
-                    (obj.definition and obj.definition.output) or ""
-                )
+                terms_with_variants[vrt].append(filtered_definition(obj))
 
         items = []
         for title in terms_with_variants:
