@@ -79,13 +79,14 @@ def test_glossary_terms_filters_definition(glossary):
 
 
 def test_glossary_terms_definition_equals_tooltip_terms(glossary):
+    """A resolveuid link differs between input and output."""
+    uid = api.content.get_uuid(glossary)
     add_term(
         glossary,
         "pecorino",
         "Pecorino",
         html(
-            '<p>Hard <strong>cheese</strong> with a <a href="https://example.org">'
-            "link</a>.</p>"
+            f'<p>Hard <strong>cheese</strong>, <a href="resolveuid/{uid}">see</a>.</p>'
         ),
     )
     transaction.commit()
@@ -93,7 +94,9 @@ def test_glossary_terms_definition_equals_tooltip_terms(glossary):
     [tooltip_definition] = next(
         item["definition"] for item in tooltip if item["term"] == "Pecorino"
     )
-    assert entry(glossary_terms(), "Pecorino")["definition"] == tooltip_definition
+    definition = entry(glossary_terms(), "Pecorino")["definition"]
+    assert definition == tooltip_definition
+    assert "resolveuid" not in definition
 
 
 def test_glossary_terms_without_definition(glossary):
@@ -140,7 +143,8 @@ def test_upgrade_removes_definition_column(portal):
     setup = api.portal.get_tool("portal_setup")
     setup.setLastVersionForProfile("collective.glossary:default", "7")
     setup.upgradeProfile("collective.glossary:default")
-    assert setup.getLastVersionForProfile("collective.glossary:default") == ("8",)
+    current = setup.getVersionForProfile("collective.glossary:default")
+    assert setup.getLastVersionForProfile("collective.glossary:default") == (current,)
     assert "definition" not in catalog.schema()
 
 
@@ -149,3 +153,94 @@ def test_upgrade_without_definition_column(portal):
     remove_definition_metadata()
     remove_definition_metadata()
     assert "definition" not in api.portal.get_tool("portal_catalog").schema()
+
+
+PAYLOAD = (
+    '<p>Cheese<img src="x" onerror="window.probe=1"><script>window.probe=2</script></p>'
+)
+
+
+def assert_filtered(definition):
+    assert "Cheese" in definition
+    assert "onerror" not in definition
+    assert "<script" not in definition
+
+
+def tooltip_definitions(title):
+    response = get("glossary/@tooltip_terms")
+    assert response.status_code == 200
+    return next(i["definition"] for i in response.json()["items"] if i["term"] == title)
+
+
+def set_definition(term, value):
+    term.definition = value
+    transaction.commit()
+
+
+def test_definition_with_unknown_type_does_not_fail(glossary):
+    """A content type without a transform must not make the endpoints fail."""
+    term = add_term(glossary, "pecorino", "Pecorino")
+    set_definition(term, RichTextValue("<p>x</p>", "foo", "text/x-html-safe"))
+    assert entry(glossary_terms(), "Pecorino")["definition"] == ""
+    assert tooltip_definitions("Pecorino") == [""]
+
+
+def test_definition_with_html_output_type_is_filtered(glossary):
+    """Upgrade step 2 to 3 stored definitions with the output type text/html."""
+    term = add_term(glossary, "pecorino", "Pecorino")
+    set_definition(term, RichTextValue(PAYLOAD, "text/html", "text/html"))
+    assert_filtered(entry(glossary_terms(), "Pecorino")["definition"])
+    [definition] = tooltip_definitions("Pecorino")
+    assert_filtered(definition)
+
+
+def test_definition_claiming_safe_input_is_filtered(glossary, monkeypatch):
+    """Also where plone.app.textfield lacks the fix for CVE-2026-54503.
+
+    That version returns the input when it claims to be filtered already.
+    """
+    original = RichTextValue.output_relative_to
+
+    def unpatched(self, context):
+        if self.mimeType == self.outputMimeType:
+            return self.raw
+        return original(self, context)
+
+    monkeypatch.setattr(RichTextValue, "output_relative_to", unpatched)
+    term = add_term(glossary, "pecorino", "Pecorino")
+    set_definition(term, RichTextValue(PAYLOAD, "text/x-html-safe", "text/x-html-safe"))
+    assert_filtered(entry(glossary_terms(), "Pecorino")["definition"])
+    [definition] = tooltip_definitions("Pecorino")
+    assert_filtered(definition)
+
+
+def test_glossary_view_title_without_letters(glossary):
+    """The glossary view of Blicca groups an emoji title under #."""
+    add_term(glossary, "cheese", "🧀", html("<p>Cheese</p>"))
+    view = api.content.get_view("view", glossary, glossary.REQUEST)
+    assert [item["title"] for item in view.get_entries()["#"]] == ["🧀"]
+
+
+def test_upgrade_secures_stored_definitions(glossary):
+    from collective.glossary.setuphandlers import secure_definitions
+
+    legacy = add_term(glossary, "legacy", "Legacy")
+    legacy.definition = RichTextValue(PAYLOAD, "text/html", "text/html")
+    claimed = add_term(glossary, "claimed", "Claimed")
+    claimed.definition = RichTextValue(PAYLOAD, "text/x-html-safe", "text/x-html-safe")
+    secure_definitions()
+    for term in (legacy, claimed):
+        assert term.definition.raw == PAYLOAD
+        assert term.definition.mimeType == "text/html"
+        assert term.definition.outputMimeType == "text/x-html-safe"
+        assert_filtered(term.definition.output)
+
+
+def test_upgrade_through_portal_setup_secures_definitions(glossary):
+    term = add_term(glossary, "legacy", "Legacy")
+    term.definition = RichTextValue(PAYLOAD, "text/html", "text/html")
+    setup = api.portal.get_tool("portal_setup")
+    setup.setLastVersionForProfile("collective.glossary:default", "7")
+    setup.upgradeProfile("collective.glossary:default")
+    assert term.definition.outputMimeType == "text/x-html-safe"
+    assert_filtered(term.definition.output)

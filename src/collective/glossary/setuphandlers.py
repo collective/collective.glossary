@@ -1,3 +1,5 @@
+from collective.glossary.logger import logger
+from collective.glossary.utils import safe_richtext
 from plone import api
 from plone.caching.interfaces import ICachingOperationType
 from plone.registry import FieldRef
@@ -97,6 +99,27 @@ def remove_definition_metadata(context=None):
     catalog = api.portal.get_tool("portal_catalog")
     if "definition" in catalog.schema():
         catalog.delColumn("definition")
+
+
+def secure_definitions(context=None):
+    """Store every definition with Plone's safe HTML filter as output.
+
+    Upgrade step 2 to 3 stored definitions with the output type text/html,
+    which every view, endpoint, and the REST API serialization of a term
+    return unfiltered (#79). The input stays as it is.
+    """
+    catalog = api.portal.get_tool("portal_catalog")
+    changed = 0
+    for brain in catalog.unrestrictedSearchResults(portal_type="Term"):
+        term = brain._unrestrictedGetObject()
+        value = term.definition
+        if not value or value.raw is None:
+            continue
+        safe = safe_richtext(value)
+        if safe is not value:
+            term.definition = safe
+            changed += 1
+    logger.info("Set the safe HTML output type on %s term definitions.", changed)
 
 
 def post_install(context):
