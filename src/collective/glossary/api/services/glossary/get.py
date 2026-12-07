@@ -6,6 +6,18 @@ from plone.i18n.normalizer.base import baseNormalize
 from plone.restapi.services import Service
 
 
+# The group of a term whose title normalizes to nothing, for example an emoji.
+GROUP_WITHOUT_LETTER = "#"
+
+
+def filtered_definition(term):
+    """The definition after Plone's safe HTML filter, as the views show it.
+
+    Never the stored input: a frontend inserts the definition as HTML.
+    """
+    return (term.definition and term.definition.output) or ""
+
+
 class GetGlossaryTerms(Service):
     """@glossary_terms"""
 
@@ -27,7 +39,7 @@ class GetGlossaryTerms(Service):
                 "id": brain["id"],
                 "title": brain["Title"],
                 "terms": list(brain["variants"]),
-                "definition": brain["definition"] or "",
+                "definition": filtered_definition(brain.getObject()),
                 "@id": brain.getURL().replace(portal_url, ""),
                 "description": brain.Description or "",
             }
@@ -36,7 +48,8 @@ class GetGlossaryTerms(Service):
         # Group by first letter
         items = defaultdict(list)
         for t in terms:
-            items[baseNormalize(t["title"])[0].upper()].append(t)
+            letter = baseNormalize(t["title"]).upper()[:1] or GROUP_WITHOUT_LETTER
+            items[letter].append(t)
         # sort within letter
         for letter in items:
             items[letter] = sorted(

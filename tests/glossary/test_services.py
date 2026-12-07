@@ -1,0 +1,122 @@
+"""The answers of the REST API services @glossary_terms and @tooltip_terms."""
+
+from plone import api
+from plone.app.testing import applyProfile
+from plone.app.testing import SITE_OWNER_NAME
+from plone.app.testing import SITE_OWNER_PASSWORD
+from plone.app.textfield.value import RichTextValue
+from plone.restapi.testing import RelativeSession
+
+import pytest
+import transaction
+
+
+def html(text):
+    return RichTextValue(text, "text/html", "text/x-html-safe")
+
+
+@pytest.fixture
+def glossary(functional):
+    """A published glossary on a site that may use the REST API."""
+    portal = functional["portal"]
+    # Anonymous may only use the REST API with its profile.
+    applyProfile(portal, "plone.restapi:default")
+    with api.env.adopt_roles(["Manager"]):
+        glossary = api.content.create(portal, "Glossary", "glossary")
+        api.content.transition(glossary, "publish")
+    return glossary
+
+
+def add_term(glossary, id_, title, definition=None, publish=True):
+    with api.env.adopt_roles(["Manager"]):
+        term = api.content.create(
+            glossary, "Term", id_, title=title, definition=definition
+        )
+        if publish:
+            api.content.transition(term, "publish")
+    return term
+
+
+def get(endpoint, auth=None):
+    session = RelativeSession(api.portal.get().absolute_url())
+    session.headers.update({"Accept": "application/json"})
+    if auth:
+        session.auth = auth
+    response = session.get(endpoint)
+    session.close()
+    return response
+
+
+def glossary_terms(auth=None):
+    response = get("glossary/@glossary_terms", auth=auth)
+    assert response.status_code == 200
+    return response.json()["items"]
+
+
+def entry(items, title):
+    return next(
+        item for group in items.values() for item in group if item["title"] == title
+    )
+
+
+def test_glossary_terms_filters_definition(glossary):
+    """The definition is the filtered output, not the stored input (#79)."""
+    add_term(
+        glossary,
+        "pecorino",
+        "Pecorino",
+        html(
+            '<p>Cheese<img src="x" onerror="window.probe=1">'
+            "<script>window.probe=2</script></p>"
+        ),
+    )
+    transaction.commit()
+    definition = entry(glossary_terms(), "Pecorino")["definition"]
+    assert "Cheese" in definition
+    assert "onerror" not in definition
+    assert "<script" not in definition
+    assert "window.probe" not in definition
+
+
+def test_glossary_terms_definition_equals_tooltip_terms(glossary):
+    add_term(
+        glossary,
+        "pecorino",
+        "Pecorino",
+        html(
+            '<p>Hard <strong>cheese</strong> with a <a href="https://example.org">'
+            "link</a>.</p>"
+        ),
+    )
+    transaction.commit()
+    tooltip = get("glossary/@tooltip_terms").json()["items"]
+    [tooltip_definition] = next(
+        item["definition"] for item in tooltip if item["term"] == "Pecorino"
+    )
+    assert entry(glossary_terms(), "Pecorino")["definition"] == tooltip_definition
+
+
+def test_glossary_terms_without_definition(glossary):
+    add_term(glossary, "pecorino", "Pecorino")
+    transaction.commit()
+    assert entry(glossary_terms(), "Pecorino")["definition"] == ""
+
+
+def test_glossary_terms_title_without_letters(glossary):
+    """A title that normalizes to nothing is grouped under #, not a 500."""
+    add_term(glossary, "cheese", "🧀", html("<p>Cheese</p>"))
+    add_term(glossary, "pecorino", "Pecorino", html("<p>Sheep cheese</p>"))
+    transaction.commit()
+    items = glossary_terms()
+    assert [item["title"] for item in items["#"]] == ["🧀"]
+    assert [item["title"] for item in items["P"]] == ["Pecorino"]
+
+
+def test_glossary_terms_private_term(glossary):
+    """Waking the terms keeps the permission filter of the catalog."""
+    add_term(glossary, "draft", "Draft", html("<p>Not yet</p>"), publish=False)
+    transaction.commit()
+    titles = [item["title"] for group in glossary_terms().values() for item in group]
+    assert "Draft" not in titles
+    items = glossary_terms(auth=(SITE_OWNER_NAME, SITE_OWNER_PASSWORD))
+    assert entry(items, "Draft")["definition"] == "<p>Not yet</p>"
