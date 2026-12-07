@@ -244,3 +244,13 @@ def test_upgrade_through_portal_setup_secures_definitions(glossary):
     setup.upgradeProfile("collective.glossary:default")
     assert term.definition.outputMimeType == "text/x-html-safe"
     assert_filtered(term.definition.output)
+
+
+def test_upgrade_from_8_removes_definition_column(portal):
+    """Version 3.2.1 is at profile version 8 and keeps the column."""
+    catalog = api.portal.get_tool("portal_catalog")
+    catalog.addColumn("definition")
+    setup = api.portal.get_tool("portal_setup")
+    setup.setLastVersionForProfile("collective.glossary:default", "8")
+    setup.upgradeProfile("collective.glossary:default")
+    assert "definition" not in catalog.schema()

@@ -4,24 +4,13 @@
     i18n_domain="collective.glossary"
     >
 
-  <genericsetup:upgradeSteps
+  <genericsetup:upgradeStep
+      title="Filter the stored definitions with safe HTML"
+      description="Sets the output type text/x-html-safe on every term definition, so views and the REST API filter it."
       profile="collective.glossary:default"
       source="7"
       destination="8"
-      >
-
-    <genericsetup:upgradeStep
-        title="Remove the unfiltered definition from the catalog metadata"
-        description="Removes the catalog metadata column definition, which held the definition without Plone's safe HTML filter."
-        handler="collective.glossary.setuphandlers.remove_definition_metadata"
-        />
-
-    <genericsetup:upgradeStep
-        title="Filter the stored definitions with safe HTML"
-        description="Sets the output type text/x-html-safe on every term definition, so views and the REST API filter it."
-        handler="collective.glossary.setuphandlers.secure_definitions"
-        />
-
-  </genericsetup:upgradeSteps>
+      handler="collective.glossary.setuphandlers.secure_definitions"
+      />
 
 </configure>
