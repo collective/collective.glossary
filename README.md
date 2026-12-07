@@ -289,12 +289,12 @@ make install
 make test
 ```
 
-`make install` installs Plone 6.1.1 with Python 3.10.
+`make install` installs Plone 6.2.3 with Python 3.12.
 Choose other versions on the command line:
 
 ```shell
 make clean
-make install PLONE_VERSION=6.2.3 UV_PYTHON=3.12
+make install PLONE_VERSION=6.1-latest UV_PYTHON=3.10
 ```
 
 - `make start` starts Plone on `http://localhost:8080`.

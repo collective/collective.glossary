@@ -28,13 +28,13 @@ BACKEND_FOLDER=$(shell dirname $(realpath $(firstword $(MAKEFILE_LIST))))
 ifdef UV_PYTHON
 UV_PYTHON := $(UV_PYTHON)
 else
-UV_PYTHON := 3.10
+UV_PYTHON := 3.12
 endif
 
 ifdef PLONE_VERSION
 PLONE_VERSION := $(PLONE_VERSION)
 else
-PLONE_VERSION := 6.1.1
+PLONE_VERSION := 6.2.3
 endif
 
 VENV_FOLDER=$(BACKEND_FOLDER)/.venv
