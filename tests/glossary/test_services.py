@@ -120,3 +120,32 @@ def test_glossary_terms_private_term(glossary):
     assert "Draft" not in titles
     items = glossary_terms(auth=(SITE_OWNER_NAME, SITE_OWNER_PASSWORD))
     assert entry(items, "Draft")["definition"] == "<p>Not yet</p>"
+
+
+def remove_definition_metadata():
+    # Imported here, so that only these tests fail without it.
+    from collective.glossary.setuphandlers import remove_definition_metadata
+
+    remove_definition_metadata()
+
+
+def test_no_definition_metadata(portal):
+    """The catalog does not store the unfiltered definition (#79)."""
+    assert "definition" not in api.portal.get_tool("portal_catalog").schema()
+
+
+def test_upgrade_removes_definition_column(portal):
+    catalog = api.portal.get_tool("portal_catalog")
+    catalog.addColumn("definition")
+    setup = api.portal.get_tool("portal_setup")
+    setup.setLastVersionForProfile("collective.glossary:default", "7")
+    setup.upgradeProfile("collective.glossary:default")
+    assert setup.getLastVersionForProfile("collective.glossary:default") == ("8",)
+    assert "definition" not in catalog.schema()
+
+
+def test_upgrade_without_definition_column(portal):
+    """A site without the column, or a second run, raises nothing."""
+    remove_definition_metadata()
+    remove_definition_metadata()
+    assert "definition" not in api.portal.get_tool("portal_catalog").schema()

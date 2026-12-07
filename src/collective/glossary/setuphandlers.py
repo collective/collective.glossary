@@ -88,6 +88,17 @@ def _add_term_to_purged_types(registry):
         registry[PURGED_TYPES] = (*purged_types, "Term")
 
 
+def remove_definition_metadata(context=None):
+    """Remove the catalog metadata "definition".
+
+    It held the definition as entered, without Plone's safe HTML filter,
+    and @glossary_terms returned it (#79). Nothing reads it anymore.
+    """
+    catalog = api.portal.get_tool("portal_catalog")
+    if "definition" in catalog.schema():
+        catalog.delColumn("definition")
+
+
 def post_install(context):
     """Post install script."""
     setup_caching()
