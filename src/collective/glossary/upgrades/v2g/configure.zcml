@@ -1,0 +1,17 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:genericsetup="http://namespaces.zope.org/genericsetup"
+    i18n_domain="collective.glossary"
+    >
+
+  <!-- Separate from step 8, which version 3.2.1 also has without this one. -->
+  <genericsetup:upgradeStep
+      title="Remove the unfiltered definition from the catalog metadata"
+      description="Removes the catalog metadata column definition, which held the definition without Plone's safe HTML filter."
+      profile="collective.glossary:default"
+      source="8"
+      destination="9"
+      handler="collective.glossary.setuphandlers.remove_definition_metadata"
+      />
+
+</configure>

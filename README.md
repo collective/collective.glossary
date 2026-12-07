@@ -141,8 +141,6 @@ Volto needs a frontend add-on for the tooltips and the views:
 
 - [`@bluedynamics/plone-glossary`](https://www.npmjs.com/package/@bluedynamics/plone-glossary), with its [documentation](https://bluedynamics.github.io/plone-glossary/).
 - [`@rohberg/volto-slate-glossary`](https://github.com/rohberg/volto-slate-glossary).
-  Its glossary view renders the unfiltered `definition` of `@glossary_terms`.
-  [Issue 79](https://github.com/collective/collective.glossary/issues/79) describes the risk.
 
 ## REST API
 
@@ -185,13 +183,13 @@ Accept: application/json
 `@glossary_terms` returns the terms for the view of a glossary, grouped by their first letter.
 It also returns the settings of the control panel.
 A letter with an accent counts as the letter without it.
+A term whose title is only an emoji, or otherwise has nothing left after this normalization, is grouped under `#`.
 `terms` holds the variants.
 `description` holds the comment of the term.
 `@id` is the path of the term below the site.
 
-`definition` is the definition as it was entered, without Plone's safe HTML filter.
-[Issue 79](https://github.com/collective/collective.glossary/issues/79) describes the risk.
-Render the definitions of `@tooltip_terms` instead.
+`definition` is the same HTML as in `@tooltip_terms`, after Plone's safe HTML filter.
+Up to version 3.2.0, it was the definition as entered, without the filter, see [issue 79](https://github.com/collective/collective.glossary/issues/79).
 
 ```http
 GET /plone/glossary/@glossary_terms
