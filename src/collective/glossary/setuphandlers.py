@@ -5,6 +5,7 @@ from plone.caching.interfaces import ICachingOperationType
 from plone.registry import FieldRef
 from plone.registry import Record
 from Products.CMFPlone.interfaces import INonInstallable
+from Products.CMFPlone.utils import get_installer
 from zope.component import queryUtility
 from zope.interface import implementer
 
@@ -17,6 +18,8 @@ DEFAULT_OPERATION = "plone.app.caching.terseCaching"
 RULESET = "collective.glossary.terms"
 # The same values as in profiles/caching/registry.xml.
 RULESET_OPTIONS = {"anonOnly": True, "vary": "Accept, Authorization, Origin"}
+TRANSLATABLE = "plone.translatable"
+TRANSLATABLE_TYPES = ("Glossary", "Term")
 
 
 @implementer(INonInstallable)
@@ -122,6 +125,26 @@ def secure_definitions(context=None):
     logger.info("Set the safe HTML output type on %s term definitions.", changed)
 
 
+def enable_translatable_types(context=None):
+    """Make Glossary and Term translatable when plone.app.multilingual is installed.
+
+    plone.app.multilingual adds the behavior plone.translatable only to the
+    types that exist when it is installed. When it was installed first, the
+    glossary types stay without it, and glossaries of different languages
+    cannot be linked as translations.
+    """
+    portal = api.portal.get()
+    if not get_installer(portal).is_product_installed("plone.app.multilingual"):
+        return
+    types = api.portal.get_tool("portal_types")
+    for type_id in TRANSLATABLE_TYPES:
+        fti = types.get(type_id)
+        if fti is None or TRANSLATABLE in fti.behaviors:
+            continue
+        fti._updateProperty("behaviors", (*fti.behaviors, TRANSLATABLE))
+
+
 def post_install(context):
     """Post install script."""
     setup_caching()
+    enable_translatable_types()

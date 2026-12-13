@@ -1,0 +1,16 @@
+<configure
+    xmlns="http://namespaces.zope.org/zope"
+    xmlns:genericsetup="http://namespaces.zope.org/genericsetup"
+    i18n_domain="collective.glossary"
+    >
+
+  <genericsetup:upgradeStep
+      title="Make Glossary and Term translatable"
+      description="Adds the behavior plone.translatable to Glossary and Term when plone.app.multilingual is installed."
+      profile="collective.glossary:default"
+      source="9"
+      destination="10"
+      handler="collective.glossary.setuphandlers.enable_translatable_types"
+      />
+
+</configure>

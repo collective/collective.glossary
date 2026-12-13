@@ -43,6 +43,7 @@ The screenshots show Blicca in an older Plone version, when it was still called 
 - The REST API endpoints `@tooltip_terms` and `@glossary_terms` return the terms for a frontend.
 - With plone.app.caching, caching proxies keep both endpoints for readers who are not logged in.
   A change to a term purges them.
+- On a multilingual site, glossaries and terms can be linked as translations.
 - Translations: English, German, and Dutch.
 
 ## Compatibility
@@ -70,6 +71,10 @@ On Plone 6.2, it needs `horse-with-no-namespace` next to it.
 
 On a Volto site, also add a frontend add-on to your project.
 [Frontends](#frontends) lists them.
+
+On a multilingual site with plone.app.multilingual, *Glossary* and *Term* are translatable.
+plone.app.multilingual makes the content types translatable that exist when you install it.
+If you installed it before collective.glossary, installing or upgrading collective.glossary adds the behavior *Multilingual Support* (`plone.translatable`) to both types.
 
 Uninstalling *Glossary* in *Site Setup* > *Add-ons* removes its settings and the tooltips of Blicca.
 The content types, the glossaries and terms, and the entry in the control panel stay.
