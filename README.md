@@ -43,6 +43,7 @@ The screenshots show Blicca in an older Plone version, when it was still called 
 - The REST API endpoints `@tooltip_terms` and `@glossary_terms` return the terms for a frontend.
 - With plone.app.caching, caching proxies keep both endpoints for readers who are not logged in.
   A change to a term purges them.
+- On a multilingual site, glossaries and terms can be linked as translations.
 - Translations: English, German, and Dutch.
 
 ## Compatibility
@@ -70,6 +71,10 @@ On Plone 6.2, it needs `horse-with-no-namespace` next to it.
 
 On a Volto site, also add a frontend add-on to your project.
 [Frontends](#frontends) lists them.
+
+On a multilingual site with plone.app.multilingual, *Glossary* and *Term* are translatable.
+plone.app.multilingual makes the content types translatable that exist when you install it.
+If you installed it before collective.glossary, installing or upgrading collective.glossary adds the behavior *Multilingual Support* (`plone.translatable`) to both types.
 
 Uninstalling *Glossary* in *Site Setup* > *Add-ons* removes its settings and the tooltips of Blicca.
 The content types, the glossaries and terms, and the entry in the control panel stay.
@@ -141,8 +146,6 @@ Volto needs a frontend add-on for the tooltips and the views:
 
 - [`@bluedynamics/plone-glossary`](https://www.npmjs.com/package/@bluedynamics/plone-glossary), with its [documentation](https://bluedynamics.github.io/plone-glossary/).
 - [`@rohberg/volto-slate-glossary`](https://github.com/rohberg/volto-slate-glossary).
-  Its glossary view renders the unfiltered `definition` of `@glossary_terms`.
-  [Issue 79](https://github.com/collective/collective.glossary/issues/79) describes the risk.
 
 ## REST API
 
@@ -185,13 +188,13 @@ Accept: application/json
 `@glossary_terms` returns the terms for the view of a glossary, grouped by their first letter.
 It also returns the settings of the control panel.
 A letter with an accent counts as the letter without it.
+A term whose title is only an emoji, or otherwise has nothing left after this normalization, is grouped under `#`.
 `terms` holds the variants.
 `description` holds the comment of the term.
 `@id` is the path of the term below the site.
 
-`definition` is the definition as it was entered, without Plone's safe HTML filter.
-[Issue 79](https://github.com/collective/collective.glossary/issues/79) describes the risk.
-Render the definitions of `@tooltip_terms` instead.
+`definition` is the same HTML as in `@tooltip_terms`, after Plone's safe HTML filter.
+Up to version 3.2.0, it was the definition as entered, without the filter, see [issue 79](https://github.com/collective/collective.glossary/issues/79).
 
 ```http
 GET /plone/glossary/@glossary_terms

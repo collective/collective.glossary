@@ -1,8 +1,11 @@
+from collective.glossary.logger import logger
+from collective.glossary.utils import safe_richtext
 from plone import api
 from plone.caching.interfaces import ICachingOperationType
 from plone.registry import FieldRef
 from plone.registry import Record
 from Products.CMFPlone.interfaces import INonInstallable
+from Products.CMFPlone.utils import get_installer
 from zope.component import queryUtility
 from zope.interface import implementer
 
@@ -15,6 +18,8 @@ DEFAULT_OPERATION = "plone.app.caching.terseCaching"
 RULESET = "collective.glossary.terms"
 # The same values as in profiles/caching/registry.xml.
 RULESET_OPTIONS = {"anonOnly": True, "vary": "Accept, Authorization, Origin"}
+TRANSLATABLE = "plone.translatable"
+TRANSLATABLE_TYPES = ("Glossary", "Term")
 
 
 @implementer(INonInstallable)
@@ -88,6 +93,58 @@ def _add_term_to_purged_types(registry):
         registry[PURGED_TYPES] = (*purged_types, "Term")
 
 
+def remove_definition_metadata(context=None):
+    """Remove the catalog metadata "definition".
+
+    It held the definition as entered, without Plone's safe HTML filter,
+    and @glossary_terms returned it (#79). Nothing reads it anymore.
+    """
+    catalog = api.portal.get_tool("portal_catalog")
+    if "definition" in catalog.schema():
+        catalog.delColumn("definition")
+
+
+def secure_definitions(context=None):
+    """Store every definition with Plone's safe HTML filter as output.
+
+    Upgrade step 2 to 3 stored definitions with the output type text/html,
+    which every view, endpoint, and the REST API serialization of a term
+    return unfiltered (#79). The input stays as it is.
+    """
+    catalog = api.portal.get_tool("portal_catalog")
+    changed = 0
+    for brain in catalog.unrestrictedSearchResults(portal_type="Term"):
+        term = brain._unrestrictedGetObject()
+        value = term.definition
+        if not value or value.raw is None:
+            continue
+        safe = safe_richtext(value)
+        if safe is not value:
+            term.definition = safe
+            changed += 1
+    logger.info("Set the safe HTML output type on %s term definitions.", changed)
+
+
+def enable_translatable_types(context=None):
+    """Make Glossary and Term translatable when plone.app.multilingual is installed.
+
+    plone.app.multilingual adds the behavior plone.translatable only to the
+    types that exist when it is installed. When it was installed first, the
+    glossary types stay without it, and glossaries of different languages
+    cannot be linked as translations.
+    """
+    portal = api.portal.get()
+    if not get_installer(portal).is_product_installed("plone.app.multilingual"):
+        return
+    types = api.portal.get_tool("portal_types")
+    for type_id in TRANSLATABLE_TYPES:
+        fti = types.get(type_id)
+        if fti is None or TRANSLATABLE in fti.behaviors:
+            continue
+        fti._updateProperty("behaviors", (*fti.behaviors, TRANSLATABLE))
+
+
 def post_install(context):
     """Post install script."""
     setup_caching()
+    enable_translatable_types()

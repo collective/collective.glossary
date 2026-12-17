@@ -31,9 +31,5 @@
       factory=".indexers.variantsIndexer"
       name="variants"
       />
-  <adapter
-      factory=".indexers.definitionIndexer"
-      name="definition"
-      />
 
 </configure>

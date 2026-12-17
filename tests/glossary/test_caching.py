@@ -233,7 +233,9 @@ def test_upgrade_through_portal_setup(portal):
     setup = api.portal.get_tool("portal_setup")
     setup.setLastVersionForProfile("collective.glossary:default", "6")
     setup.upgradeProfile("collective.glossary:default")
-    assert setup.getLastVersionForProfile("collective.glossary:default") == ("7",)
+    # The upgrade runs through to the current version of the profile.
+    current = setup.getVersionForProfile("collective.glossary:default")
+    assert setup.getLastVersionForProfile("collective.glossary:default") == (current,)
     assert registry[ANON_ONLY] is True
 
 

@@ -5,4 +5,7 @@
   <include package=".v2c" />
   <include package=".v2d" />
   <include package=".v2e" />
+  <include package=".v2f" />
+  <include package=".v2g" />
+  <include package=".v2h" />
 </configure>
