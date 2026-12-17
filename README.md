@@ -49,6 +49,7 @@ The screenshots show Blicca in an older Plone version, when it was still called 
 ## Compatibility
 
 collective.glossary supports Plone 6.0, 6.1, and 6.2 on Python 3.10 to 3.13.
+Plone 6.2.4 and later need Python 3.11 or later.
 
 From version 4.0, `collective` is a native namespace package.
 Version 4 works on Plone 6.2 without `horse-with-no-namespace`.
