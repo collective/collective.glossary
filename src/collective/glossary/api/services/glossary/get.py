@@ -1,6 +1,8 @@
 from collections import defaultdict
 from collective.glossary.config import DEFAULT_MAXIMUM_WITHOUT_AZ_TOOLBAR
 from collective.glossary.interfaces import IGlossarySettings
+from collective.glossary.utils import filtered_definition
+from collective.glossary.utils import glossary_letter
 from plone import api
 from plone.i18n.normalizer.base import baseNormalize
 from plone.restapi.services import Service
@@ -27,7 +29,7 @@ class GetGlossaryTerms(Service):
                 "id": brain["id"],
                 "title": brain["Title"],
                 "terms": list(brain["variants"]),
-                "definition": brain["definition"] or "",
+                "definition": filtered_definition(brain.getObject()),
                 "@id": brain.getURL().replace(portal_url, ""),
                 "description": brain.Description or "",
             }
@@ -36,7 +38,7 @@ class GetGlossaryTerms(Service):
         # Group by first letter
         items = defaultdict(list)
         for t in terms:
-            items[baseNormalize(t["title"])[0].upper()].append(t)
+            items[glossary_letter(t["title"])].append(t)
         # sort within letter
         for letter in items:
             items[letter] = sorted(
@@ -85,13 +87,9 @@ class GetTooltipTerms(Service):
         terms_with_variants = defaultdict(list)
         for term in terms:
             obj = term.getObject()
-            terms_with_variants[term.Title].append(
-                (obj.definition and obj.definition.output) or ""
-            )
+            terms_with_variants[term.Title].append(filtered_definition(obj))
             for vrt in obj.variants:
-                terms_with_variants[vrt].append(
-                    (obj.definition and obj.definition.output) or ""
-                )
+                terms_with_variants[vrt].append(filtered_definition(obj))
 
         items = []
         for title in terms_with_variants:
